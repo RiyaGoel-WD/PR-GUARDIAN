@@ -119,3 +119,49 @@ class DiffChunk(BaseModel):
     line_end: int = Field(ge=0)
     content: str
     char_count: int = Field(ge=0)
+
+
+class CodeChunk(BaseModel):
+    """AST-derived source chunk stored in the vector index."""
+
+    chunk_id: str
+    file_path: str
+    language: str = "python"
+    symbol_name: str
+    symbol_type: str
+    line_start: int = Field(ge=1)
+    line_end: int = Field(ge=1)
+    content: str
+    docstring: str = ""
+    calls: list[str] = Field(default_factory=list)
+    file_hash: str = ""
+
+
+class DocChunk(BaseModel):
+    """Documentation section chunk stored in the docs vector index."""
+
+    chunk_id: str
+    file_path: str
+    section: str
+    line_start: int = Field(ge=1)
+    line_end: int = Field(ge=1)
+    content: str
+    file_hash: str = ""
+
+
+class Citation(BaseModel):
+    """Pointer to a code line range or doc section supporting an answer."""
+
+    source_type: Literal["code", "doc"]
+    file_path: str
+    location: str
+    snippet: str = ""
+
+
+class RAGAnswer(BaseModel):
+    """Grounded explanation returned by the contributor assistant."""
+
+    answer: str
+    citations: list[Citation] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    usage: LLMUsage | None = None

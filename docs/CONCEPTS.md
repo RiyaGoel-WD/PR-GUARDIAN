@@ -57,3 +57,23 @@ This document explains the engineering concepts used in PR Guardian in plain lan
 ### 12. Markdown Reporting and PR Comments
 **What it is:** Structured `Finding` objects are easy for Python to process, while Markdown turns them into a clean, readable report with summary counts, warnings, and evidence blocks—ready to print in the terminal or post directly to a GitHub pull request via the REST API.  
 **Where it appears:** [`src/pr_guardian/report/render.py`](../src/pr_guardian/report/render.py), [`src/pr_guardian/github_client.py`](../src/pr_guardian/github_client.py) (`post_pr_comment`), [`src/pr_guardian/cli.py`](../src/pr_guardian/cli.py)
+
+---
+
+## Phase 2: AST Parsing, Embeddings, Chroma, and RAG
+
+### 13. Abstract Syntax Tree (AST) Parsing
+**What it is:** Instead of treating Python files as plain text, Python's built-in `ast` module parses source code into a tree of functions, classes, methods, docstrings, and line numbers. Using an AST lets us cut code cleanly at function boundaries and catch `SyntaxError` files without crashing. We also hide the parser behind a `LanguageParser` interface so `tree-sitter` can be added for other languages later.  
+**Where it appears:** [`src/pr_guardian/indexing/parser.py`](../src/pr_guardian/indexing/parser.py)
+
+### 14. AST Code Chunking and Docs Indexing
+**What it is:** Splitting code by AST symbols (`CodeChunk`) and documentation by Markdown headings (`DocChunk`) keeps related logic and context together, rather than slicing arbitrarily every 50 lines. Each chunk stores metadata (`file_path`, `line_start`, `line_end`, `symbol_name` or `section`, and a `file_hash`) so answers can point back to exact lines.  
+**Where it appears:** [`src/pr_guardian/indexing/chunker.py`](../src/pr_guardian/indexing/chunker.py), [`src/pr_guardian/indexing/docs_index.py`](../src/pr_guardian/indexing/docs_index.py)
+
+### 15. Embeddings and Vector Databases (Chroma)
+**What it is:** An embedding turns a piece of text (like a function or README section) into a list of numbers (`float` vector) where similar meanings sit close together. Chroma stores those vectors alongside metadata across three collections (`code_chunks`, `docs`, and `issues`) so we can search a large repo by meaning in milliseconds.  
+**Where it appears:** [`src/pr_guardian/indexing/embeddings.py`](../src/pr_guardian/indexing/embeddings.py), [`src/pr_guardian/indexing/store.py`](../src/pr_guardian/indexing/store.py)
+
+### 16. RAG (Retrieval-Augmented Generation) with Citations
+**What it is:** Instead of stuffing an entire repository into an LLM prompt, RAG first retrieves the top matching code and doc chunks from Chroma for the user's question, passes only those snippets plus the repo tree to the LLM, and returns an answer backed by `file:line` and doc-section citations (`explain-repo`).  
+**Where it appears:** [`src/pr_guardian/analysis/contributor.py`](../src/pr_guardian/analysis/contributor.py), [`src/pr_guardian/cli.py`](../src/pr_guardian/cli.py) (`explain-repo`)
