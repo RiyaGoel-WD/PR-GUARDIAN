@@ -1,0 +1,42 @@
+# Python bytecode and packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test, lint, and coverage caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment secrets (never commit .env; keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Vector DB, model caches, and local databases
+*.db
+*.sqlite
+*.sqlite3
+.chroma/
+chroma_db/
+.cache/
+.huggingface/
+models/
+*.safetensors
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
