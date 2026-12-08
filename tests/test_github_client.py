@@ -183,3 +183,34 @@ def test_fetch_pr_not_found_raises(mocker: Any) -> None:
     client = GitHubClient(session=session)
     with pytest.raises(GitHubNotFoundError):
         client.fetch_pr("acme", "app", 404)
+
+
+def test_post_pr_comment_and_truncation(mocker: Any) -> None:
+    session = mocker.MagicMock()
+    session.request.return_value = _make_response(
+        mocker,
+        status_code=201,
+        json_data={"id": 101, "html_url": "https://github.com/acme/app/pull/7#issuecomment-101"},
+    )
+
+    client = GitHubClient(token="ghp_test", session=session)
+    result = client.post_pr_comment("acme", "app", 7, "Looks great!")
+
+    assert result["id"] == 101
+    call_kwargs = session.request.call_args.kwargs
+    assert call_kwargs["method"] == "POST"
+    assert call_kwargs["url"] == "https://api.github.com/repos/acme/app/issues/7/comments"
+    assert call_kwargs["json"] == {"body": "Looks great!"}
+
+    # Oversized body should be truncated cleanly within max_length.
+    huge_body = "x" * 200
+    client.post_pr_comment("acme", "app", 7, huge_body, max_length=120)
+    sent_body = session.request.call_args.kwargs["json"]["body"]
+    assert len(sent_body) <= 120
+    assert "truncated" in sent_body
+
+
+def test_post_pr_comment_empty_raises(mocker: Any) -> None:
+    client = GitHubClient(session=mocker.MagicMock())
+    with pytest.raises(ValueError):
+        client.post_pr_comment("acme", "app", 7, "   ")
