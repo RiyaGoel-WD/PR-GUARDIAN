@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Generic, TypeVar
+from typing import Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 T = TypeVar("T", bound=BaseModel)
+
+FindingLabel = Literal["verified", "potential", "suggestion"]
+FindingSeverity = Literal["critical", "high", "medium", "low", "info"]
 
 
 class ChangedFile(BaseModel):
@@ -69,3 +72,50 @@ class LLMResult(BaseModel, Generic[T]):
     parsed: T
     raw_text: str
     usage: LLMUsage
+
+
+class Finding(BaseModel):
+    """Single review or analysis finding backed by concrete evidence."""
+
+    id: str
+    file: str
+    line_start: int = Field(ge=0)
+    line_end: int = Field(ge=0)
+    severity: FindingSeverity
+    category: str
+    message: str
+    evidence: str
+    label: FindingLabel
+    source_node: str = "code_review"
+    suggestion: str = ""
+
+    @model_validator(mode="after")
+    def _ensure_valid_line_range(self) -> Finding:
+        if self.line_end < self.line_start:
+            self.line_end = self.line_start
+        return self
+
+
+class DiffHunk(BaseModel):
+    """One parsed hunk from a unified git diff."""
+
+    file_path: str
+    old_start: int = Field(ge=0)
+    old_count: int = Field(ge=0)
+    new_start: int = Field(ge=0)
+    new_count: int = Field(ge=0)
+    header: str
+    content: str
+    added_lines: list[tuple[int, str]] = Field(default_factory=list)
+    removed_lines: list[tuple[int, str]] = Field(default_factory=list)
+
+
+class DiffChunk(BaseModel):
+    """Sized diff slice ready to pass to an LLM within a character budget."""
+
+    chunk_index: int = Field(ge=0)
+    file_path: str
+    line_start: int = Field(ge=0)
+    line_end: int = Field(ge=0)
+    content: str
+    char_count: int = Field(ge=0)
