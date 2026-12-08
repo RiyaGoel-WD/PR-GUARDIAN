@@ -37,3 +37,23 @@ This document explains the engineering concepts used in PR Guardian in plain lan
 ### 8. Continuous Integration (CI) with `ruff` and `pytest`
 **What it is:** CI automatically runs checks on GitHub whenever code is pushed or a pull request is opened. Here, `ruff` checks code formatting/imports/bugs statically, and `pytest` runs all unit tests so broken code is caught before merging into `main`.  
 **Where it appears:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`pyproject.toml`](../pyproject.toml)
+
+---
+
+## Phase 1: Diff Parsing, Chunking, Findings, and Reports
+
+### 9. Unified Diffs and Hunks
+**What it is:** Git represents code changes as a unified diff: each changed file has `@@ -old_start,old_count +new_start,new_count @@` headers ("hunks") followed by lines starting with `-` (removed), `+` (added), or a space (unchanged context). Parsing these headers in plain Python lets us track exact line numbers without relying on the AI to guess them.  
+**Where it appears:** [`src/pr_guardian/diff_utils.py`](../src/pr_guardian/diff_utils.py) (`parse_unified_diff`, `DiffHunk`)
+
+### 10. Big-Diff Chunking
+**What it is:** Large pull requests can exceed an LLM's context window or cost budget if sent all at once. Chunking packs small hunks from the same file together up to a character limit (`max_chars_per_chunk`), and splits extra-large hunks along line boundaries while repeating the file and hunk header so each slice stays understandable.  
+**Where it appears:** [`src/pr_guardian/diff_utils.py`](../src/pr_guardian/diff_utils.py) (`chunk_diff`, `DiffChunk`)
+
+### 11. Evidence-First Findings and Confidence Labels
+**What it is:** Every issue reported by PR Guardian uses the `Finding` schema with exact file/line ranges, concrete `evidence`, and one of three labels: `Verified` (proven by a tool, call graph, or test), `Potential risk` (inferred from evidence), or `Suggestion` (advice). Because reading a diff alone cannot prove a bug without running code or tools, `review_diff` automatically downgrades any LLM-claimed `"verified"` label to `"potential"`.  
+**Where it appears:** [`src/pr_guardian/models.py`](../src/pr_guardian/models.py) (`Finding`), [`src/pr_guardian/analysis/review.py`](../src/pr_guardian/analysis/review.py)
+
+### 12. Markdown Reporting and PR Comments
+**What it is:** Structured `Finding` objects are easy for Python to process, while Markdown turns them into a clean, readable report with summary counts, warnings, and evidence blocks—ready to print in the terminal or post directly to a GitHub pull request via the REST API.  
+**Where it appears:** [`src/pr_guardian/report/render.py`](../src/pr_guardian/report/render.py), [`src/pr_guardian/github_client.py`](../src/pr_guardian/github_client.py) (`post_pr_comment`), [`src/pr_guardian/cli.py`](../src/pr_guardian/cli.py)

@@ -89,20 +89,25 @@ class GitHubClient:
         *,
         accept: str | None = None,
         params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
     ) -> requests.Response:
         url = f"{self.base_url}{path}"
         headers = dict(self._headers)
         if accept:
             headers["Accept"] = accept
 
+        request_kwargs: dict[str, Any] = {
+            "method": method,
+            "url": url,
+            "headers": headers,
+            "params": params,
+            "timeout": self.timeout,
+        }
+        if json_body is not None:
+            request_kwargs["json"] = json_body
+
         try:
-            response = self._session.request(
-                method=method,
-                url=url,
-                headers=headers,
-                params=params,
-                timeout=self.timeout,
-            )
+            response = self._session.request(**request_kwargs)
         except requests.RequestException as exc:
             raise GitHubClientError(f"GitHub request failed for {url}: {exc}") from exc
 
@@ -236,3 +241,29 @@ class GitHubClient:
         """Parse a pull request URL and fetch its full PRData payload."""
         owner, repo, pr_number = parse_pr_url(pr_url)
         return self.fetch_pr(owner, repo, pr_number, include_issues=include_issues)
+
+    def post_pr_comment(
+        self,
+        owner: str,
+        repo: str,
+        pr_number: int,
+        body: str,
+        *,
+        max_length: int = 65000,
+    ) -> dict[str, Any]:
+        """Post a Markdown review comment to a GitHub pull request."""
+        if not body or not body.strip():
+            raise ValueError("Comment body cannot be empty.")
+
+        payload_body = body
+        if len(payload_body) > max_length:
+            notice = "\n\n---\n_Report truncated to fit GitHub's comment size limit._"
+            payload_body = payload_body[: max_length - len(notice)] + notice
+
+        # GitHub treats PR comments as issue comments on the pull request number.
+        response = self._request(
+            "POST",
+            f"/repos/{owner}/{repo}/issues/{pr_number}/comments",
+            json_body={"body": payload_body},
+        )
+        return dict(response.json())
