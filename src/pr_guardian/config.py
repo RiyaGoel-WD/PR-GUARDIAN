@@ -15,6 +15,10 @@ class Settings(BaseModel):
     llm_provider: str = Field(default="gemini")
     gemini_api_key: str = Field(default="")
     gemini_model: str = Field(default="gemini-2.5-flash")
+    embedding_provider: str = Field(default="gemini")
+    gemini_embedding_model: str = Field(default="gemini-embedding-001")
+    local_embedding_model: str = Field(default="all-MiniLM-L6-v2")
+    chroma_persist_dir: str = Field(default=".chroma")
     github_token: str = Field(default="")
     github_api_url: str = Field(default="https://api.github.com")
     log_level: str = Field(default="INFO")
@@ -43,6 +47,12 @@ def load_settings(
         llm_provider=os.getenv("LLM_PROVIDER", "gemini").strip().lower(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        embedding_provider=os.getenv("EMBEDDING_PROVIDER", "gemini").strip().lower(),
+        gemini_embedding_model=os.getenv(
+            "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"
+        ).strip(),
+        local_embedding_model=os.getenv("LOCAL_EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip(),
+        chroma_persist_dir=os.getenv("CHROMA_PERSIST_DIR", ".chroma").strip(),
         github_token=os.getenv("GITHUB_TOKEN", "").strip(),
         github_api_url=os.getenv("GITHUB_API_URL", "https://api.github.com").strip().rstrip("/"),
         log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper(),
